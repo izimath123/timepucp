@@ -32,7 +32,7 @@ const btnCerrarModal = document.getElementById("btnCerrarModal");
 // =========================
 // VARIABLES GLOBALES
 // =========================
-let intervaloCuenta;
+let tickCuenta = null; // función que actualiza contador y barra (null = cuenta inactiva)
 let tiempoTotal = 0;
 let ultimoTiempoRestante = 0;
 let alertaSonora = null;
@@ -59,10 +59,23 @@ function track(nombre, params) {
 document.addEventListener("DOMContentLoaded", () => {
     cargarDatosGuardados();
     establecerFechaActual();
-    actualizarHoraActual();
-    setInterval(actualizarHoraActual, 1000);
+    latidoSegundo();
     aplicarModoOscuro();
 });
+
+// =========================
+// RELOJ MAESTRO
+// Un solo latido, alineado al cambio de segundo, que actualiza a la vez la hora
+// actual y el tiempo restante. Ambos usan el mismo instante, redondeado hacia
+// abajo al segundo, así hora actual + tiempo restante siempre suma la hora de fin.
+// =========================
+function latidoSegundo() {
+    const ahoraSeg = new Date(Math.floor(Date.now() / 1000) * 1000);
+    actualizarHoraActual(ahoraSeg);
+    if (tickCuenta) tickCuenta(ahoraSeg);
+    // Próximo latido: justo después del siguiente cambio de segundo (+10 ms de margen)
+    setTimeout(latidoSegundo, 1000 - (Date.now() % 1000) + 10);
+}
 
 // =========================
 // ESTABLECER FECHA ACTUAL
@@ -84,7 +97,7 @@ function establecerFechaActual() {
 // CUENTA REGRESIVA MEJORADA
 // =========================
 function iniciarCuentaRegresiva() {
-    clearInterval(intervaloCuenta);
+    tickCuenta = null;
 
     if (!horaInicioInput.value || !horaFinInput.value) {
         contadorEl.textContent = "00:00:00";
@@ -118,8 +131,7 @@ function iniciarCuentaRegresiva() {
     // Evita contar como "completado" un rango que ya estaba vencido al configurarlo
     const finFuturoAlConfigurar = (fin - ahora) > 0;
 
-    intervaloCuenta = setInterval(() => {
-        const ahora = new Date();
+    tickCuenta = (ahora) => {
         const antesDeInicio = inicio - ahora;
         const restante = fin - ahora;
 
@@ -157,7 +169,7 @@ function iniciarCuentaRegresiva() {
             contadorEl.classList.add("tiempo-critico");
             contadorSoloEl.classList.remove("warning");
             contadorSoloEl.classList.add("tiempo-critico");
-            clearInterval(intervaloCuenta);
+            tickCuenta = null;
             modalFin.classList.add("visible");
             reproducirAlerta();
             if (finFuturoAlConfigurar) {
@@ -213,7 +225,7 @@ function iniciarCuentaRegresiva() {
             ultimoLatidoTrack = Date.now();
             track("timer_heartbeat");
         }
-    }, 1000);
+    };
 
     // Guardar configuración
     guardarDatos();
@@ -249,8 +261,7 @@ function actualizarColorBarra(progreso) {
 // =========================
 // HORA ACTUAL
 // =========================
-function actualizarHoraActual() {
-    const ahora = new Date();
+function actualizarHoraActual(ahora = new Date()) {
     const horas = ahora.getHours();
     const minutos = String(ahora.getMinutes()).padStart(2, "0");
     const segundos = String(ahora.getSeconds()).padStart(2, "0");
@@ -430,7 +441,7 @@ btnReset.addEventListener("click", () => {
         fechaTexto.value = "";
 
         // Reiniciar contador
-        clearInterval(intervaloCuenta);
+        tickCuenta = null;
         contadorEl.textContent = "00:00:00";
         contadorSoloEl.textContent = "00:00:00";
         barraEl.style.width = "0%";
