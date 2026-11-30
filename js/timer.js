@@ -45,12 +45,34 @@ let ultimoLatidoTrack = 0;
 // Nunca debe afectar al temporizador: si falla o está bloqueada, no hace nada.
 // No enviar datos personales (curso, profesor, aula, clave).
 // =========================
+// Cada evento lleva siempre dos etiquetas: modo_color (claro / oscuro / contraste)
+// y turno (mañana / tarde / noche / otro), para poder segmentar en Google Analytics.
 function track(nombre, params) {
     try {
         if (typeof window.gtag === "function") {
-            window.gtag("event", nombre, params || {});
+            const etiquetas = { modo_color: modoColorActual(), turno: turnoActual() };
+            window.gtag("event", nombre, Object.assign(etiquetas, params || {}));
         }
     } catch (e) { /* la analítica jamás debe romper la app */ }
+}
+
+// Turno según la hora: mañana 7–12 h, tarde 12–18 h, noche 18–22 h; el resto, "otro".
+function turnoDeHora(hora) {
+    if (hora >= 7 && hora < 12) return "mañana";
+    if (hora >= 12 && hora < 18) return "tarde";
+    if (hora >= 18 && hora < 22) return "noche";
+    return "otro";
+}
+
+// El turno es el de la hora de inicio de la evaluación; si aún no hay hora de inicio,
+// se usa la hora actual del equipo.
+function turnoActual() {
+    let hora = new Date().getHours();
+    if (horaInicioInput && horaInicioInput.value) {
+        const h = parseInt(horaInicioInput.value.split(":")[0], 10);
+        if (!isNaN(h)) hora = h;
+    }
+    return turnoDeHora(hora);
 }
 
 // =========================
